@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: service-usage-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: USAGE_API_TOKEN
+        sync: false

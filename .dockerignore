@@ -1,0 +1,8 @@
+node_modules
+dist
+.git
+.env*
+frontend
+AGENTS.md
+README.md
+*.log
