@@ -8,3 +8,5 @@ services:
     envVars:
       - key: USAGE_API_TOKEN
         sync: false
+      - key: USAGE_DATA_PATH
+        value: /etc/secrets/service-usage.json

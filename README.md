@@ -10,7 +10,7 @@ Requires Node.js 22 or newer and Docker Compose for the container workflow. Copy
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Start the API and frontend together with `docker compose up --build`, then open `http://localhost:3001`. Clerk development keys are required for sign-in; Compose passes the same API token to the backend and the frontend server-side proxy.
+Keep a local copy of `service-usage.json` in the repository root (it is intentionally ignored by Git and Docker image builds). Start the API and frontend together with `docker compose up --build`, then open `http://localhost:3001`. Compose mounts the local data file read-only at `/app/service-usage.json`; Clerk development keys are required for sign-in. The same API token is passed to the backend and frontend server-side proxy.
 
 For development without Docker, copy the root `.env.example` to `.env` for the API and `frontend/.env.example` to `frontend/.env` for Next.js; use the same token and Clerk development keys in both. Set `USAGE_API_URL=http://localhost:3000` in `frontend/.env`. Start the API from the repository root with `npm install` and `npm run dev`; in another terminal, run `npm install` and `npm run dev` from `frontend/`. The API listens on port 3000 and the frontend on port 3001. Compose maps the frontend to `WEB_PORT` (default 3001). The API supports `USAGE_DATA_PATH` to load another compatible JSON file.
 
@@ -31,7 +31,7 @@ The response includes `window`, `filter`, supported `services`, an overall `summ
 
 ### Render API
 
-Deploy the repository using the included `render.yaml` Blueprint (Docker web service). Configure `USAGE_API_TOKEN` as a Render secret; Render supplies `PORT` and checks `/health`.
+Deploy the repository using the included `render.yaml` Blueprint (Docker web service). Configure `USAGE_API_TOKEN` as a Render secret; Render supplies `PORT` and checks `/health`. Upload the private usage data in the Render service's **Environment → Secret Files** section with the filename `service-usage.json`. Render mounts it at `/etc/secrets/service-usage.json`; the Blueprint sets `USAGE_DATA_PATH` to this runtime path. Do not add this file to Git, the Docker image, or a Docker build argument.
 
 ### Vercel frontend
 
@@ -43,3 +43,5 @@ Create a Vercel project with `frontend/` as its Root Directory. Configure these 
 - `USAGE_API_TOKEN` - the same secret configured on Render; only the server-side proxy uses it.
 
 Configure Clerk's allowed redirect/origin URLs for the Vercel deployment and local `http://localhost:3001`. Any account allowed to sign in to this Clerk application can view the dashboard. Do not commit `.env` files or pass secrets as Docker build arguments. Grant access to secrets only to the services that need them.
+
+`service-usage.json` is intentionally excluded from Git and Docker contexts. API tests use synthetic records and do not require the private dataset. Replace the Render Secret File manually when the source data changes. For frequently refreshed or larger production data, move usage records to a private database or object store rather than a static file.

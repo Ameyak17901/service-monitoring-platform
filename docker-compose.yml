@@ -6,6 +6,9 @@ services:
     environment:
       PORT: 3000
       USAGE_API_TOKEN: ${USAGE_API_TOKEN:?Set USAGE_API_TOKEN in .env}
+      USAGE_DATA_PATH: /app/service-usage.json
+    volumes:
+      - ./service-usage.json:/app/service-usage.json:ro
     ports:
       - "3000:3000"
     healthcheck:

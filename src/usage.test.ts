@@ -1,20 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { buildUsageResponse, loadUsageRecords, parsePeriod, parseService, SERVICE_IDS, type UsageRecord } from './usage.js';
 import { createUsageServer } from './server.js';
 
-const fixturePath = fileURLToPath(new URL('../service-usage.json', import.meta.url));
-const fixtureRecords = await loadUsageRecords(fixturePath);
+function makeRecord(service: UsageRecord['service'], overrides: Partial<UsageRecord> = {}): UsageRecord {
+  return {
+    date: '2026-10-30',
+    service,
+    region: 'ap-south-1',
+    requests: 1000,
+    errors: 10,
+    p95_ms: 100,
+    cost_usd: 12.34,
+    ...overrides,
+  };
+}
 
-test('loads all services, normalizes service casing, and removes exact duplicate rows', async () => {
-  const text = await readFile(fixturePath, 'utf8');
-  const raw = JSON.parse(text) as unknown[];
-  assert.equal(raw.length, 241);
-  assert.equal(fixtureRecords.length, 240);
-  assert.deepEqual(new Set(fixtureRecords.map(row => row.service)), new Set(SERVICE_IDS));
-  assert.equal(fixtureRecords.filter(row => row.date === '2026-10-19' && row.service === 'payments-api').length, 2);
+const fixtureRecords = SERVICE_IDS.map((service, index) => makeRecord(service, {
+  requests: 1000 + index,
+  errors: index,
+  cost_usd: 10 + index,
+}));
+
+test('normalizes service casing and removes exact duplicate rows without a repository data fixture', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'service-usage-test-'));
+  const filePath = join(directory, 'usage.json');
+  const rows = [
+    makeRecord('auth-api'),
+    makeRecord('auth-api'),
+    { ...makeRecord('payments-api'), service: 'Payments-API' },
+  ];
+  try {
+    await writeFile(filePath, JSON.stringify(rows), 'utf8');
+    const records = await loadUsageRecords(filePath);
+    assert.equal(records.length, 2);
+    assert.deepEqual(new Set(records.map(row => row.service)), new Set(['auth-api', 'payments-api']));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('builds inclusive 7, 15, and 30 day windows ending at the latest data date', () => {
@@ -26,7 +52,11 @@ test('builds inclusive 7, 15, and 30 day windows ending at the latest data date'
 });
 
 test('combines normalized service/day collisions and labels latency as maximum observed', () => {
-  const result = buildUsageResponse(fixtureRecords, '30d', 'payments-api');
+  const records = [
+    makeRecord('payments-api', { date: '2026-10-19', requests: 95398, errors: 445, p95_ms: 183, cost_usd: 96.98 }),
+    makeRecord('payments-api', { date: '2026-10-19', requests: 588035, errors: 737, p95_ms: 46, cost_usd: 147.03 }),
+  ];
+  const result = buildUsageResponse(records, '30d', 'payments-api');
   const collision = result.daily.find(row => row.date === '2026-10-19' && row.service === 'payments-api');
   assert.ok(collision);
   assert.equal(collision.requests, 683433);
@@ -37,9 +67,7 @@ test('combines normalized service/day collisions and labels latency as maximum o
 });
 
 test('returns zero totals for an empty service window and preserves null latency', () => {
-  const records: UsageRecord[] = [{
-    date: '2026-10-30', service: 'auth-api', region: 'ap-south-1', requests: 0, errors: 0, p95_ms: null, cost_usd: 0,
-  }];
+  const records: UsageRecord[] = [makeRecord('auth-api', { requests: 0, errors: 0, p95_ms: null, cost_usd: 0 })];
   const result = buildUsageResponse(records, '7d', null);
   assert.equal(result.summary.errorRate, 0);
   assert.equal(result.summary.maxObservedP95Ms, null);

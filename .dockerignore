@@ -2,6 +2,7 @@ node_modules
 dist
 .git
 .env*
+service-usage.json
 frontend
 AGENTS.md
 README.md
