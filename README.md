@@ -44,4 +44,11 @@ Create a Vercel project with `frontend/` as its Root Directory. Configure these 
 
 Configure Clerk's allowed redirect/origin URLs for the Vercel deployment and local `http://localhost:3001`. Any account allowed to sign in to this Clerk application can view the dashboard. Do not commit `.env` files or pass secrets as Docker build arguments. Grant access to secrets only to the services that need them.
 
+### Demo access
+
+Use these credentials to sign in to the demo, provided the matching demo account is configured in the Clerk application used by the deployment:
+
+- Email: `demo@example.com`
+- Password: `demo@user.1701`
+
 `service-usage.json` is intentionally excluded from Git and Docker contexts. API tests use synthetic records and do not require the private dataset. Replace the Render Secret File manually when the source data changes. For frequently refreshed or larger production data, move usage records to a private database or object store rather than a static file.
